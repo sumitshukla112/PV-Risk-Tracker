@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PV Risk Tracker</title>
+    <style>
+      :root {
+        --bg: #eef4ff;
+        --surface: rgba(255, 255, 255, 0.92);
+        --surface-soft: #f6f8fc;
+        --border: #d9e1ef;
+        --text: #10203a;
+        --text-muted: #5f6f89;
+        --text-soft: #8d9ab0;
+        --blue: #1c5fd4;
+        --blue-deep: #1346aa;
+        --teal: #0f9d8d;
+        --crit: #c5343f;
+        --crit-bg: #fff1f3;
+        --crit-b: #f5c2c7;
+        --high: #cc6c13;
+        --high-bg: #fff5e8;
+        --high-b: #f2d1a9;
+        --med: #8f7a10;
+        --med-bg: #fffce8;
+        --med-b: #ece19b;
+        --low: #1b7e52;
+        --low-bg: #effcf5;
+        --low-b: #b7eacb;
+        --shadow: 0 16px 32px rgba(16, 32, 58, 0.08);
+        --shadow-soft: 0 8px 20px rgba(16, 32, 58, 0.05);
+        --radius: 18px;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Avenir Next", "Segoe UI", sans-serif;
+        color: var(--text);
+        background:
+          radial-gradient(circle at top left, rgba(28, 95, 212, 0.12), transparent 32%),
+          radial-gradient(circle at top right, rgba(15, 157, 141, 0.12), transparent 28%),
+          linear-gradient(180deg, #f8fbff 0%, var(--bg) 100%);
+      }
+      button, input, select, textarea { font: inherit; }
+      .shell { max-width: 1440px; margin: 0 auto; padding: 24px; }
+      .hero {
+        display: flex; justify-content: space-between; gap: 20px; align-items: center;
+        padding: 22px 24px; margin-bottom: 20px; border-radius: 24px;
+        background: linear-gradient(135deg, rgba(19,41,75,.97), rgba(28,95,212,.93));
+        color: #fff; box-shadow: var(--shadow);
+      }
+      .hero-title-wrap { display: flex; align-items: center; gap: 14px; }
+      .hero-logo {
+        width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center;
+        font-weight: 800; letter-spacing: .04em; background: linear-gradient(135deg, #4fd1c5, #6ea8ff); color: #0b2342;
+      }
+      .hero-kicker { font-size: .8rem; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.72); }
+      .hero h1 { margin: 4px 0 0; font-size: clamp(1.6rem, 2vw, 2.25rem); }
+      .hero p { margin: 6px 0 0; color: rgba(255,255,255,.72); }
+      .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+      .btn {
+        border: 1px solid transparent; border-radius: 999px; padding: 10px 16px;
+        font-weight: 700; cursor: pointer; transition: transform .15s ease;
+      }
+      .btn:hover { transform: translateY(-1px); }
+      .btn-primary { background: #fff; color: var(--blue-deep); }
+      .btn-secondary { background: rgba(255,255,255,.09); color: #fff; border-color: rgba(255,255,255,.24); }
+      .btn-danger { background: #fff3f4; color: var(--crit); border-color: #f6c9cf; }
+      .btn-plain { background: var(--surface-soft); color: var(--text-muted); border-color: var(--border); }
+      .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+      .stat-card, .panel, .toolbar, .table-panel {
+        background: var(--surface); border: 1px solid rgba(217,225,239,.88); box-shadow: var(--shadow-soft);
+      }
+      .stat-card { border-radius: var(--radius); padding: 18px 20px; }
+      .stat-label { font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); }
+      .stat-value { margin-top: 8px; font-size: 2.1rem; font-weight: 800; }
+      .stat-sub { margin-top: 4px; color: var(--text-soft); font-size: .85rem; }
+      .toolbar {
+        display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+        border-radius: var(--radius); padding: 14px; margin-bottom: 18px;
+      }
+      .toolbar input, .toolbar select, .modal input, .modal select, .modal textarea {
+        width: 100%; border: 1px solid var(--border); border-radius: 14px; background: #fff; color: var(--text); padding: 12px 14px;
+      }
+      .toolbar .search { flex: 1 1 260px; }
+      .toolbar .filter { width: min(220px, 100%); }
+      .toolbar-count { margin-left: auto; color: var(--text-soft); font-size: .9rem; }
+      .panel-grid { display: grid; grid-template-columns: 1.15fr .85fr .85fr; gap: 16px; margin-bottom: 18px; }
+      .panel, .table-panel { border-radius: 22px; overflow: hidden; }
+      .panel-head, .table-head {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 16px 18px; border-bottom: 1px solid var(--border);
+      }
+      .panel-title, .table-title { font-size: .82rem; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; color: var(--text-muted); }
+      .panel-sub { font-size: .8rem; color: var(--text-soft); }
+      .heatmap { padding: 18px; }
+      .heatmap-grid { display: grid; grid-template-columns: 28px repeat(5,1fr); grid-template-rows: repeat(5,minmax(52px,1fr)) 28px; gap: 6px; }
+      .heatmap-label { display: flex; align-items: center; justify-content: center; font-size: .78rem; color: var(--text-muted); font-weight: 700; }
+      .heatmap-cell { display: grid; place-items: center; border-radius: 16px; font-weight: 800; min-height: 52px; }
+      .score-low { background: linear-gradient(135deg, #dcf6e7, #effcf5); color: var(--low); }
+      .score-med { background: linear-gradient(135deg, #fff3be, #fffce8); color: var(--med); }
+      .score-high { background: linear-gradient(135deg, #ffd8ad, #fff5e8); color: var(--high); }
+      .score-crit { background: linear-gradient(135deg, #ffc8d0, #fff1f3); color: var(--crit); }
+      .heatmap-caption { margin-top: 10px; text-align: center; color: var(--text-soft); font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; }
+      .list { padding: 8px 0; }
+      .list-item { display: flex; gap: 12px; align-items: flex-start; padding: 12px 18px; border-bottom: 1px solid var(--border); }
+      .list-item:last-child { border-bottom: 0; }
+      .list-item-title { font-weight: 700; }
+      .list-item-meta { margin-top: 3px; color: var(--text-muted); font-size: .88rem; }
+      .pill, .badge {
+        display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 10px; font-size: .78rem; font-weight: 800; white-space: nowrap;
+      }
+      .pill-crit { background: var(--crit-bg); color: var(--crit); border: 1px solid var(--crit-b); }
+      .pill-high { background: var(--high-bg); color: var(--high); border: 1px solid var(--high-b); }
+      .pill-med { background: var(--med-bg); color: var(--med); border: 1px solid var(--med-b); }
+      .pill-low { background: var(--low-bg); color: var(--low); border: 1px solid var(--low-b); }
+      .pill-open { background: #ebf3ff; color: var(--blue); border: 1px solid #cddfff; }
+      .pill-progress { background: #edf9f8; color: var(--teal); border: 1px solid #bde7e1; }
+      .pill-closed { background: #effcf5; color: var(--low); border: 1px solid #b7eacb; }
+      .pill-overdue { background: var(--crit-bg); color: var(--crit); border: 1px solid var(--crit-b); }
+      .badge-soon { background: #eef4ff; color: var(--blue); border: 1px solid #cfdcf7; }
+      .badge-overdue { background: var(--crit-bg); color: var(--crit); border: 1px solid var(--crit-b); }
+      .top-rank { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-soft); color: var(--text-muted); font-weight: 800; }
+      .top-score { margin-left: auto; font-size: 1.25rem; font-weight: 900; }
+      .table-wrap { overflow-x: auto; }
+      table { width: 100%; border-collapse: collapse; min-width: 1080px; }
+      th, td { padding: 14px 16px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+      th { background: var(--surface-soft); font-size: .74rem; text-transform: uppercase; letter-spacing: .1em; color: var(--text-muted); cursor: pointer; }
+      tbody tr:hover { background: rgba(28,95,212,.03); }
+      .risk-id { font-family: "SFMono-Regular", Consolas, monospace; display: inline-block; padding: 4px 8px; border-radius: 10px; background: var(--surface-soft); border: 1px solid var(--border); color: var(--text-muted); font-size: .76rem; }
+      .risk-title { font-weight: 800; }
+      .risk-desc { margin-top: 4px; color: var(--text-muted); font-size: .87rem; line-height: 1.45; }
+      .score-bubble { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; }
+      .score-note, .cell-note { margin-top: 4px; color: var(--text-soft); font-size: .78rem; }
+      .progress-track { width: 120px; height: 8px; border-radius: 999px; background: #dbe6fb; overflow: hidden; }
+      .progress-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--blue), var(--teal)); }
+      .actions { display: flex; gap: 8px; }
+      .empty { padding: 34px 20px; text-align: center; color: var(--text-soft); }
+      .toast-stack { position: fixed; right: 22px; bottom: 22px; display: grid; gap: 10px; z-index: 40; }
+      .toast { min-width: 260px; padding: 14px 16px; border-radius: 16px; color: #fff; box-shadow: var(--shadow); }
+      .toast.success { background: linear-gradient(135deg, #1b7e52, #0f9d8d); }
+      .toast.error { background: linear-gradient(135deg, #c5343f, #db5365); }
+      .modal-backdrop { position: fixed; inset: 0; z-index: 30; background: rgba(10,20,36,.56); display: none; align-items: center; justify-content: center; padding: 20px; }
+      .modal-backdrop.open { display: flex; }
+      .modal { width: min(760px,100%); max-height: 92vh; overflow: auto; background: #fff; border-radius: 28px; box-shadow: 0 24px 48px rgba(10,20,36,.2); }
+      .modal-head, .modal-foot { padding: 18px 22px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+      .modal-foot { border-top: 1px solid var(--border); border-bottom: 0; justify-content: flex-end; }
+      .modal-body { padding: 22px; }
+      .modal-title { font-size: 1.2rem; font-weight: 900; }
+      .modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .field.full { grid-column: 1 / -1; }
+      .field label { display: block; margin-bottom: 6px; color: var(--text-muted); font-size: .8rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+      .field textarea { min-height: 96px; resize: vertical; }
+      .range-row { display: flex; align-items: center; gap: 12px; }
+      .range-row input[type="range"] { flex: 1; }
+      .range-value { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--blue); color: #fff; font-weight: 900; }
+      .severity-preview { margin-top: 12px; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; }
+      .severity-preview strong { font-size: 1.25rem; }
+      @media (max-width: 1100px) { .panel-grid { grid-template-columns: 1fr; } }
+      @media (max-width: 900px) {
+        .stats { grid-template-columns: repeat(2, minmax(0,1fr)); }
+        .hero { flex-direction: column; align-items: flex-start; }
+        .toolbar-count { margin-left: 0; }
+        .modal-grid { grid-template-columns: 1fr; }
+      }
+      @media (max-width: 640px) { .shell { padding: 14px; } .stats { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      const seedRisks = [
+        { title: "Expedited Reporting Clock Breach", desc: "Risk that 7/15-day expedited safety reports are not submitted within regulatory timelines due to intake bottlenecks and unclear case triage workflows.", category: "Expedited Reporting", owner: "Sarah Chen", likelihood: 4, impact: 5, mitigation: "Implement automated clock-start alerts, daily triage review, and dedicated expedited reporting queue with escalation SOP.", progress: 40, status: "In Progress", dueDate: "2026-04-15", reg: "ICH E2D; 21 CFR 312.32; EU 2012/26/EU", id: "PVR-2026-001", createdAt: "2026-04-03T16:52:10.463Z", updatedAt: "2026-04-03T16:52:10.463Z" },
+        { title: "Vendor SOP Mismatch", desc: "CRO/vendor pharmacovigilance SOPs are not aligned with sponsor procedures, leading to inconsistent case handling, AE coding errors, and narrative quality gaps.", category: "Vendor Management", owner: "James Okafor", likelihood: 3, impact: 4, mitigation: "Conduct gap analysis against all active vendor SOPs, host harmonisation workshop, and implement quarterly reconciliation audits.", progress: 25, status: "Open", dueDate: "2026-05-18", reg: "ICH E6(R2); 21 CFR Part 312", id: "PVR-2026-002", createdAt: "2026-04-03T16:52:10.465Z", updatedAt: "2026-04-03T16:52:10.465Z" },
+        { title: "PBRER Submission Delay", desc: "Periodic Benefit-Risk Evaluation Report at risk of missing the IBD+70-day deadline due to data lock delays, medical writing resource constraints, and reviewer availability.", category: "Aggregate Reports", owner: "Amelia Brooks", likelihood: 3, impact: 5, mitigation: "Establish PBRER project plan 6 months pre-IBD, assign backup medical writer, and implement milestone tracker with two-week buffer.", progress: 60, status: "In Progress", dueDate: "2026-04-25", reg: "ICH E2C(R2); EU Regulation 726/2004 Art 28", id: "PVR-2026-003", createdAt: "2026-04-03T16:52:10.466Z", updatedAt: "2026-04-03T16:52:10.466Z" },
+        { title: "Literature Monitoring Gap", desc: "Systematic literature search does not cover all relevant databases or product synonyms, creating risk of missed published safety signals and ICSRs from literature.", category: "Literature Monitoring", owner: "Priya Nair", likelihood: 4, impact: 4, mitigation: "Expand database coverage to EMBASE, BIOSIS, and regional sources; standardise search strings; implement biweekly review cadence with audit trail.", progress: 15, status: "Open", dueDate: "2026-05-03", reg: "ICH E2D; EMA/873138/2011; 21 CFR 314.81(b)(2)(ii)", id: "PVR-2026-004", createdAt: "2026-04-03T16:52:10.467Z", updatedAt: "2026-04-03T16:52:10.467Z" },
+        { title: "Signal Detection Backlog", desc: "Accumulated backlog of unreviewed disproportionality analysis outputs in the safety database. Signals may be missed or delayed beyond acceptable review windows.", category: "Signal Detection", owner: "Marcus Webb", likelihood: 3, impact: 4, mitigation: "Hire contract signal analyst, implement risk-based prioritisation scoring, and set SLA of <=30 days from signal identification to assessment completion.", progress: 30, status: "In Progress", dueDate: "2026-06-02", reg: "GVP Module IX; FDA Guidance Signal Detection 2015", id: "PVR-2026-005", createdAt: "2026-04-03T16:52:10.467Z", updatedAt: "2026-04-03T16:52:10.467Z" },
+        { title: "DSUR Submission Delay", desc: "Development Safety Update Report may not be filed by the Study Reference Date plus 60 days due to dependency on clinical database lock and cross-functional review.", category: "Aggregate Reports", owner: "Amelia Brooks", likelihood: 2, impact: 4, mitigation: "Align clinical data lock schedule with DSUR calendar, distribute responsibility matrix 3 months in advance, and track milestones in eTMF.", progress: 50, status: "In Progress", dueDate: "2026-04-08", reg: "ICH E2F; FDA IND Annual Report 21 CFR 312.33", id: "PVR-2026-006", createdAt: "2026-04-03T16:52:10.471Z", updatedAt: "2026-04-03T16:52:10.471Z" },
+        { title: "Case Processing SLA Breach", desc: "Individual case safety reports not processed and entered into the safety database within internal SLA of 5 calendar days from receipt, risking downstream reporting delays.", category: "Case Processing", owner: "Rachel Torres", likelihood: 4, impact: 3, mitigation: "Implement AE intake triage workflow, deploy automated acknowledgement system, and recruit two additional data entry associates.", progress: 70, status: "In Progress", dueDate: "2026-04-11", reg: "ICH E2D; EMA/873138/2011 Section 3", id: "PVR-2026-007", createdAt: "2026-04-03T16:52:10.472Z", updatedAt: "2026-04-03T16:52:10.472Z" },
+        { title: "PV Training Currency Gap", desc: "Clinical operations and site staff pharmacovigilance training records are out of date. Gap analysis shows 28% of relevant personnel have not completed annual PV refresher training.", category: "Training", owner: "Lena Fischer", likelihood: 2, impact: 3, mitigation: "Deploy mandatory online PV training module via LMS with completion deadline, automated reminders, and manager escalation for non-compliant staff.", progress: 80, status: "In Progress", dueDate: "2026-07-02", reg: "GVP Module I; ICH E6(R2) 4.4; 21 CFR 312.53(d)", id: "PVR-2026-008", createdAt: "2026-04-03T16:52:10.472Z", updatedAt: "2026-04-03T16:52:10.472Z" }
+      ];
+      const storageKey = "pv-risk-tracker-standalone";
+      const defaultForm = { title: "", desc: "", category: "", owner: "", likelihood: 3, impact: 3, mitigation: "", status: "Open", dueDate: "", progress: 0, reg: "" };
+      const state = { risks: loadRisks(), filters: { search: "", category: "", status: "", severity: "" }, sortKey: "score", sortDir: "desc", modalOpen: false, editingId: null, form: { ...defaultForm }, toasts: [] };
+      const app = document.querySelector("#app");
+
+      function loadRisks() {
+        const stored = localStorage.getItem(storageKey);
+        if (stored) return JSON.parse(stored);
+        localStorage.setItem(storageKey, JSON.stringify(seedRisks));
+        return [...seedRisks];
+      }
+      function persist() { localStorage.setItem(storageKey, JSON.stringify(state.risks)); }
+      function severityFor(likelihood, impact) {
+        const score = Number(likelihood) * Number(impact);
+        if (score >= 15) return { label: "Critical", cls: "crit", pill: "pill-crit", score };
+        if (score >= 8) return { label: "High", cls: "high", pill: "pill-high", score };
+        if (score >= 4) return { label: "Medium", cls: "med", pill: "pill-med", score };
+        return { label: "Low", cls: "low", pill: "pill-low", score };
+      }
+      function statusClass(status) { return { Open: "pill-open", "In Progress": "pill-progress", Closed: "pill-closed", Overdue: "pill-overdue" }[status] || "pill-open"; }
+      function formatDate(dateString) {
+        if (!dateString) return "—";
+        return new Date(dateString + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
+      }
+      function daysUntil(dateString) {
+        if (!dateString) return null;
+        const today = new Date(); today.setHours(0,0,0,0);
+        const due = new Date(dateString + "T00:00:00");
+        return Math.round((due.getTime() - today.getTime()) / 86400000);
+      }
+      function showToast(message, type = "success") {
+        const id = Date.now() + "-" + Math.random().toString(16).slice(2);
+        state.toasts.push({ id, message, type });
+        render();
+        setTimeout(() => { state.toasts = state.toasts.filter((t) => t.id !== id); render(); }, 3000);
+      }
+      function sortValue(risk, sortKey) {
+        if (sortKey === "score") return risk.likelihood * risk.impact;
+        if (sortKey === "severity") return { Critical: 4, High: 3, Medium: 2, Low: 1 }[severityFor(risk.likelihood, risk.impact).label];
+        if (sortKey === "progress") return Number(risk.progress) || 0;
+        if (sortKey === "dueDate") return risk.dueDate || "9999-12-31";
+        return String(risk[sortKey] || "").toLowerCase();
+      }
+      function filteredRisks() {
+        const search = state.filters.search.trim().toLowerCase();
+        return [...state.risks].filter((risk) => {
+          const severity = severityFor(risk.likelihood, risk.impact).label;
+          const matchesSearch = !search || risk.title.toLowerCase().includes(search) || risk.owner.toLowerCase().includes(search);
+          return matchesSearch && (!state.filters.category || risk.category === state.filters.category) && (!state.filters.status || risk.status === state.filters.status) && (!state.filters.severity || severity === state.filters.severity);
+        }).sort((a, b) => {
+          const left = sortValue(a, state.sortKey);
+          const right = sortValue(b, state.sortKey);
+          if (left < right) return state.sortDir === "asc" ? -1 : 1;
+          if (left > right) return state.sortDir === "asc" ? 1 : -1;
+          return 0;
+        });
+      }
+      function categories() { return [...new Set(state.risks.map((risk) => risk.category).filter(Boolean))].sort(); }
+      function metrics() {
+        const critical = state.risks.filter((risk) => risk.likelihood * risk.impact >= 15).length;
+        const high = state.risks.filter((risk) => { const score = risk.likelihood * risk.impact; return score >= 8 && score < 15; }).length;
+        const dueSoon = state.risks.filter((risk) => { const days = daysUntil(risk.dueDate); return days !== null && days <= 14 && risk.status !== "Closed"; }).length;
+        return { total: state.risks.length, critical, high, dueSoon };
+      }
+      function dueSoonList() {
+        return state.risks.map((risk) => ({ ...risk, days: daysUntil(risk.dueDate) }))
+          .filter((risk) => risk.days !== null && risk.days <= 30 && risk.status !== "Closed")
+          .sort((a, b) => a.days - b.days).slice(0, 6);
+      }
+      function topRisks() { return [...state.risks].map((risk) => ({ ...risk, score: risk.likelihood * risk.impact })).sort((a, b) => b.score - a.score).slice(0, 5); }
+      function heatmapCounts() { const counts = {}; state.risks.forEach((risk) => { const key = risk.likelihood + "-" + risk.impact; counts[key] = (counts[key] || 0) + 1; }); return counts; }
+      function exportExcel() {
+        const headers = ["ID","Title","Description","Category","Owner","Likelihood","Impact","Score","Severity","Status","Due Date","Mitigation","Progress (%)","Regulatory Ref","Created","Updated"];
+        const escape = (value) => String(value ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+        const headerRow = "<Row>" + headers.map((header) => `<Cell><Data ss:Type="String">${escape(header)}</Data></Cell>`).join("") + "</Row>";
+        const rows = state.risks.map((risk) => {
+          const sev = severityFor(risk.likelihood, risk.impact);
+          const values = [risk.id, risk.title, risk.desc, risk.category, risk.owner, risk.likelihood, risk.impact, sev.score, sev.label, risk.status, risk.dueDate, risk.mitigation, risk.progress, risk.reg, risk.createdAt, risk.updatedAt];
+          return "<Row>" + values.map((value) => `<Cell><Data ss:Type="String">${escape(value)}</Data></Cell>`).join("") + "</Row>";
+        }).join("");
+        const xml = `<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="PV Risk Register"><Table>${headerRow}${rows}</Table></Worksheet></Workbook>`;
+        const blob = new Blob([xml], { type: "application/vnd.ms-excel" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url; link.download = "PV-Risk-Register-" + new Date().toISOString().slice(0,10) + ".xls"; link.click();
+        URL.revokeObjectURL(url);
+        showToast("Export ready. Check your downloads.");
+      }
+      function nextId() {
+        const year = new Date().getFullYear();
+        const prefix = "PVR-" + year + "-";
+        const nums = state.risks.map((risk) => String(risk.id || "")).filter((id) => id.startsWith(prefix)).map((id) => Number(id.slice(prefix.length))).filter(Boolean);
+        const next = (nums.length ? Math.max(...nums) : 0) + 1;
+        return prefix + String(next).padStart(3, "0");
+      }
+      function openModal(riskId = null) {
+        state.modalOpen = true;
+        state.editingId = riskId;
+        if (!riskId) { state.form = { ...defaultForm }; render(); return; }
+        const risk = state.risks.find((item) => item.id === riskId);
+        if (!risk) return;
+        state.form = { title: risk.title, desc: risk.desc, category: risk.category, owner: risk.owner, likelihood: risk.likelihood, impact: risk.impact, mitigation: risk.mitigation, status: risk.status, dueDate: risk.dueDate, progress: risk.progress, reg: risk.reg };
+        render();
+      }
+      function closeModal() { state.modalOpen = false; state.editingId = null; state.form = { ...defaultForm }; render(); }
+      function saveRisk() {
+        if (!state.form.title.trim()) { showToast("Title is required.", "error"); return; }
+        const now = new Date().toISOString();
+        if (state.editingId) {
+          state.risks = state.risks.map((risk) => risk.id === state.editingId ? { ...risk, ...state.form, updatedAt: now } : risk);
+          showToast("Risk updated.");
+        } else {
+          state.risks.push({ id: nextId(), ...state.form, createdAt: now, updatedAt: now });
+          showToast("Risk added.");
+        }
+        persist();
+        closeModal();
+      }
+      function deleteRisk(riskId) {
+        const risk = state.risks.find((item) => item.id === riskId);
+        if (!risk) return;
+        if (!window.confirm(`Delete "${risk.title}"? This cannot be undone.`)) return;
+        state.risks = state.risks.filter((item) => item.id !== riskId);
+        persist();
+        render();
+        showToast("Risk deleted.");
+      }
+      function onSort(key) {
+        if (state.sortKey === key) state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+        else { state.sortKey = key; state.sortDir = key === "score" || key === "severity" ? "desc" : "asc"; }
+        render();
+      }
+      function sortIndicator(key) { return state.sortKey !== key ? "" : state.sortDir === "asc" ? " ↑" : " ↓"; }
+      function renderHeatmap() {
+        const counts = heatmapCounts();
+        const cells = [];
+        [5,4,3,2,1].forEach((impact) => {
+          cells.push(`<div class="heatmap-label">${impact}</div>`);
+          [1,2,3,4,5].forEach((likelihood) => {
+            const sev = severityFor(likelihood, impact);
+            const count = counts[likelihood + "-" + impact] || "";
+            cells.push(`<div class="heatmap-cell score-${sev.cls}">${count}</div>`);
+          });
+        });
+        cells.push('<div class="heatmap-label"></div>');
+        [1,2,3,4,5].forEach((likelihood) => cells.push(`<div class="heatmap-label">${likelihood}</div>`));
+        return cells.join("");
+      }
+      function renderDueSoon() {
+        const items = dueSoonList();
+        if (!items.length) return '<div class="empty">No risks due in the next 30 days.</div>';
+        return items.map((risk) => {
+          const sev = severityFor(risk.likelihood, risk.impact);
+          const badge = risk.days < 0 ? `<span class="badge badge-overdue">${Math.abs(risk.days)}d overdue</span>` : `<span class="badge badge-soon">${risk.days === 0 ? "Today" : risk.days + "d"}</span>`;
+          return `<div class="list-item">${badge}<div><div class="list-item-title">${risk.title}</div><div class="list-item-meta">${risk.owner || "—"} · <span class="pill ${sev.pill}">${sev.label}</span></div></div></div>`;
+        }).join("");
+      }
+      function renderTopRisks() {
+        const items = topRisks();
+        if (!items.length) return '<div class="empty">No risks yet.</div>';
+        return items.map((risk, index) => {
+          const sev = severityFor(risk.likelihood, risk.impact);
+          return `<div class="list-item"><div class="top-rank">${index + 1}</div><div><div class="list-item-title">${risk.title}</div><div class="list-item-meta">${risk.category || "—"} · ${risk.owner || "—"}</div></div><div class="top-score score-${sev.cls}">${sev.score}</div></div>`;
+        }).join("");
+      }
+      function renderTable() {
+        const rows = filteredRisks();
+        if (!rows.length) return '<div class="empty">No risks match your filters.</div>';
+        return `<div class="table-wrap"><table><thead><tr>
+          <th data-sort="id">Risk ID${sortIndicator("id")}</th>
+          <th data-sort="severity">Severity${sortIndicator("severity")}</th>
+          <th data-sort="title">Risk / Description${sortIndicator("title")}</th>
+          <th data-sort="category">Category${sortIndicator("category")}</th>
+          <th data-sort="owner">Owner${sortIndicator("owner")}</th>
+          <th data-sort="score">Score${sortIndicator("score")}</th>
+          <th data-sort="status">Status${sortIndicator("status")}</th>
+          <th data-sort="dueDate">Due Date${sortIndicator("dueDate")}</th>
+          <th data-sort="progress">Progress${sortIndicator("progress")}</th>
+          <th>Regulatory Ref</th>
+          <th>Actions</th>
+        </tr></thead><tbody>${rows.map((risk) => {
+          const sev = severityFor(risk.likelihood, risk.impact);
+          const days = daysUntil(risk.dueDate);
+          const dueStyle = days !== null && days <= 7 && risk.status !== "Closed" ? 'style="color: var(--crit); font-weight: 800;"' : "";
+          return `<tr>
+            <td><span class="risk-id">${risk.id}</span></td>
+            <td><span class="pill ${sev.pill}">${sev.label}</span></td>
+            <td><div class="risk-title">${risk.title}</div><div class="risk-desc">${risk.desc || "—"}</div></td>
+            <td>${risk.category || "—"}</td>
+            <td>${risk.owner || "—"}</td>
+            <td><div class="score-bubble score-${sev.cls}">${sev.score}</div><div class="score-note">L${risk.likelihood} × I${risk.impact}</div></td>
+            <td><span class="pill ${statusClass(risk.status)}">${risk.status || "Open"}</span></td>
+            <td ${dueStyle}>${formatDate(risk.dueDate)}</td>
+            <td><div class="progress-track"><div class="progress-fill" style="width:${Number(risk.progress) || 0}%"></div></div><div class="cell-note">${Number(risk.progress) || 0}%</div></td>
+            <td><div class="cell-note">${risk.reg || "—"}</div></td>
+            <td><div class="actions"><button class="btn btn-plain" data-action="edit" data-id="${risk.id}">Edit</button><button class="btn btn-danger" data-action="delete" data-id="${risk.id}">Delete</button></div></td>
+          </tr>`;
+        }).join("")}</tbody></table></div>`;
+      }
+      function modalPreview() {
+        const sev = severityFor(state.form.likelihood, state.form.impact);
+        const colorMap = { crit: "var(--crit-bg)", high: "var(--high-bg)", med: "var(--med-bg)", low: "var(--low-bg)" };
+        return { sev, style: "background: " + colorMap[sev.cls] + ";" };
+      }
+      function render() {
+        const filtered = filteredRisks();
+        const metric = metrics();
+        const preview = modalPreview();
+        const categoryOptions = categories().map((category) => `<option value="${category}">${category}</option>`).join("");
+        app.innerHTML = `
+          <div class="shell">
+            <section class="hero">
+              <div><div class="hero-title-wrap"><div class="hero-logo">PV</div><div><div class="hero-kicker">Pharmacovigilance Risk Register</div><h1>PV Risk Tracker</h1><p>Monitor risk severity, due dates, ownership, and mitigation progress in one place.</p></div></div></div>
+              <div class="hero-actions"><button class="btn btn-secondary" id="exportBtn">Export Excel</button><button class="btn btn-primary" id="addBtn">Add Risk</button></div>
+            </section>
+            <section class="stats">
+              <article class="stat-card"><div class="stat-label">Total Risks</div><div class="stat-value">${metric.total}</div><div class="stat-sub">active and tracked</div></article>
+              <article class="stat-card"><div class="stat-label">Critical</div><div class="stat-value" style="color: var(--crit);">${metric.critical}</div><div class="stat-sub">score 15 or higher</div></article>
+              <article class="stat-card"><div class="stat-label">High</div><div class="stat-value" style="color: var(--high);">${metric.high}</div><div class="stat-sub">score between 8 and 14</div></article>
+              <article class="stat-card"><div class="stat-label">Due Soon</div><div class="stat-value" style="color: var(--blue);">${metric.dueSoon}</div><div class="stat-sub">within the next 14 days</div></article>
+            </section>
+            <section class="toolbar">
+              <input class="search" id="searchInput" type="text" placeholder="Search title or owner..." value="${state.filters.search}" />
+              <select class="filter" id="categoryFilter"><option value="">All Categories</option>${categoryOptions}</select>
+              <select class="filter" id="statusFilter"><option value="">All Statuses</option><option value="Open">Open</option><option value="In Progress">In Progress</option><option value="Closed">Closed</option><option value="Overdue">Overdue</option></select>
+              <select class="filter" id="severityFilter"><option value="">All Severities</option><option value="Critical">Critical</option><option value="High">High</option><option value="Medium">Medium</option><option value="Low">Low</option></select>
+              <div class="toolbar-count">${filtered.length < state.risks.length ? filtered.length + " of " + state.risks.length + " risks" : state.risks.length + " risks"}</div>
+            </section>
+            <section class="panel-grid">
+              <article class="panel"><div class="panel-head"><div class="panel-title">Risk Heat Map</div></div><div class="heatmap"><div class="heatmap-grid">${renderHeatmap()}</div><div class="heatmap-caption">Likelihood 1-5 across impact 1-5</div></div></article>
+              <article class="panel"><div class="panel-head"><div class="panel-title">Due Soon</div><div class="panel-sub">next 30 days</div></div><div class="list">${renderDueSoon()}</div></article>
+              <article class="panel"><div class="panel-head"><div class="panel-title">Top Risks</div><div class="panel-sub">by severity score</div></div><div class="list">${renderTopRisks()}</div></article>
+            </section>
+            <section class="table-panel"><div class="table-head"><div class="table-title">Risk Register</div><div class="panel-sub">${filtered.length} risk${filtered.length === 1 ? "" : "s"}</div></div>${renderTable()}</section>
+          </div>
+          <div class="modal-backdrop ${state.modalOpen ? "open" : ""}" id="modalBackdrop"><div class="modal"><div class="modal-head"><div><div class="modal-title">${state.editingId ? "Edit Risk" : "Add Risk"}</div>${state.editingId ? `<div class="cell-note">${state.editingId}</div>` : ""}</div><button class="btn btn-plain" id="closeModalBtn">Close</button></div>
+          <div class="modal-body"><div class="modal-grid">
+            <div class="field full"><label>Risk Title</label><input id="titleInput" name="title" type="text" value="${state.form.title}" /></div>
+            <div class="field full"><label>Description</label><textarea id="descInput" name="desc">${state.form.desc}</textarea></div>
+            <div class="field"><label>Category</label><input id="categoryInput" name="category" type="text" value="${state.form.category}" /></div>
+            <div class="field"><label>Risk Owner</label><input id="ownerInput" name="owner" type="text" value="${state.form.owner}" /></div>
+            <div class="field full"><label>Likelihood & Impact</label>
+              <div class="range-row"><span>Likelihood</span><input id="likelihoodInput" name="likelihood" type="range" min="1" max="5" value="${state.form.likelihood}" /><span class="range-value">${state.form.likelihood}</span></div>
+              <div class="range-row" style="margin-top: 10px;"><span>Impact</span><input id="impactInput" name="impact" type="range" min="1" max="5" value="${state.form.impact}" /><span class="range-value">${state.form.impact}</span></div>
+              <div class="severity-preview" style="${preview.style}"><span>Severity Score</span><strong>${preview.sev.score}</strong><span class="pill ${preview.sev.pill}">${preview.sev.label}</span></div>
+            </div>
+            <div class="field full"><label>Mitigation Plan</label><textarea id="mitigationInput" name="mitigation">${state.form.mitigation}</textarea></div>
+            <div class="field"><label>Status</label><select id="statusInput" name="status"><option value="Open">Open</option><option value="In Progress">In Progress</option><option value="Closed">Closed</option><option value="Overdue">Overdue</option></select></div>
+            <div class="field"><label>Due Date</label><input id="dueDateInput" name="dueDate" type="date" value="${state.form.dueDate}" /></div>
+            <div class="field full"><label>Mitigation Progress (${state.form.progress}%)</label><div class="range-row"><input id="progressInput" name="progress" type="range" min="0" max="100" value="${state.form.progress}" /><span class="range-value">${state.form.progress}</span></div></div>
+            <div class="field full"><label>Regulatory Reference</label><input id="regInput" name="reg" type="text" value="${state.form.reg}" /></div>
+          </div></div>
+          <div class="modal-foot"><button class="btn btn-plain" id="cancelModalBtn">Cancel</button><button class="btn btn-primary" id="saveBtn">Save Risk</button></div></div></div>
+          <div class="toast-stack">${state.toasts.map((toast) => `<div class="toast ${toast.type}">${toast.message}</div>`).join("")}</div>
+        `;
+        document.querySelector("#categoryFilter").value = state.filters.category;
+        document.querySelector("#statusFilter").value = state.filters.status;
+        document.querySelector("#severityFilter").value = state.filters.severity;
+        const statusInput = document.querySelector("#statusInput");
+        if (statusInput) statusInput.value = state.form.status;
+        bindEvents();
+      }
+      function bindEvents() {
+        document.querySelector("#exportBtn")?.addEventListener("click", exportExcel);
+        document.querySelector("#addBtn")?.addEventListener("click", () => openModal());
+        document.querySelector("#closeModalBtn")?.addEventListener("click", closeModal);
+        document.querySelector("#cancelModalBtn")?.addEventListener("click", closeModal);
+        document.querySelector("#saveBtn")?.addEventListener("click", saveRisk);
+        document.querySelector("#modalBackdrop")?.addEventListener("click", (event) => { if (event.target.id === "modalBackdrop") closeModal(); });
+        document.querySelector("#searchInput")?.addEventListener("input", (event) => { state.filters.search = event.target.value; render(); });
+        document.querySelector("#categoryFilter")?.addEventListener("change", (event) => { state.filters.category = event.target.value; render(); });
+        document.querySelector("#statusFilter")?.addEventListener("change", (event) => { state.filters.status = event.target.value; render(); });
+        document.querySelector("#severityFilter")?.addEventListener("change", (event) => { state.filters.severity = event.target.value; render(); });
+        document.querySelectorAll("th[data-sort]").forEach((header) => header.addEventListener("click", () => onSort(header.dataset.sort)));
+        document.querySelectorAll("[data-action='edit']").forEach((button) => button.addEventListener("click", () => openModal(button.dataset.id)));
+        document.querySelectorAll("[data-action='delete']").forEach((button) => button.addEventListener("click", () => deleteRisk(button.dataset.id)));
+        document.querySelectorAll(".modal [name]").forEach((field) => {
+          field.addEventListener("input", (event) => {
+            const { name, value, type } = event.target;
+            state.form[name] = type === "range" ? Number(value) : value;
+            render();
+          });
+          field.addEventListener("change", (event) => {
+            const { name, value, type } = event.target;
+            state.form[name] = type === "range" ? Number(value) : value;
+          });
+        });
+      }
+      document.addEventListener("keydown", (event) => { if (event.key === "Escape" && state.modalOpen) closeModal(); });
+      render();
+    </script>
+  </body>
+</html>
